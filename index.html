@@ -422,6 +422,20 @@ async function load(){
     if (sh.stats && typeof sh.stats === 'object'){ sharedStats = sh.stats; store.set('mm.stats', sharedStats); if (profWho) showProfile(profWho); }
     if (typeof sh.locked === 'boolean' && sh.locked !== locked){ locked = sh.locked; store.set('mm.locked', locked); applyLock(); }
     render(); renderBond();
+    // Misiones creadas antes de conectar el calendario: se suben una vez y se borran del dispositivo
+    const pend = store.get('mm.localEvents', []).filter(e => !done.has(e.id) && new Date(e.end) > new Date());
+    if (pend.length && !load.busy){
+      load.busy = true; let ok = 0;
+      for (const e of pend){
+        try{
+          const q = new URLSearchParams({token: c.token, action: 'create', title: e.title, start: e.start, end: e.end, location: e.location || '', desc: e.desc || ''});
+          if (e.lat != null && e.location){ q.set('lat', e.lat); q.set('lng', e.lng); }
+          const r2 = await (await fetch(`${c.url}?${q}`)).json(); if (!r2.error) ok++;
+        }catch{}
+      }
+      store.set('mm.localEvents', []); load.busy = false;
+      if (ok){ toast(`Subí ${ok} ${ok === 1 ? 'misión' : 'misiones'} de este dispositivo al calendario`, 4000); return load(); }
+    }
   }catch(e){ toast('No pude leer el calendario: ' + e.message, 5000); }
 }
 
