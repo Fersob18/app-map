@@ -420,10 +420,13 @@ let hot = store.get('mm.hot', null) || {credit: 0, hotUntil: 0};
 let sharedStats = store.get('mm.stats', {});
 // Calendario por defecto de la app: cualquiera que abra la página entra conectado
 const DEFAULT_CFG = {
-  url: 'https://script.google.com/macros/s/AKfycbyrVXvO5qXRY2wJHlfg7ic882JCtmbPt8fFtudVCyyabmZk48WmO2RBAEEQ2tq_dpfnUg/exec',
+  url: 'https://script.google.com/macros/s/AKfycbwkbyZDz6Z9BbUnbgs-kuji1E9_GxgPCuYct-VcMYgEG1ZMD93wI0qCYZirXSVyZatEbg/exec',
   token: 'EL-grandioso-tremendo-asombroso-mapa-de-pato-y-fer'
 };
 const cfg = () => store.get('mm.cfg', null) || (DEFAULT_CFG.url ? DEFAULT_CFG : null);
+// Implementaciones viejas del Apps Script: si un dispositivo quedó guardado con una, pasa a la actual
+const OLD_URLS = ['https://script.google.com/macros/s/AKfycbyrVXvO5qXRY2wJHlfg7ic882JCtmbPt8fFtudVCyyabmZk48WmO2RBAEEQ2tq_dpfnUg/exec'];
+(() => { const c = store.get('mm.cfg', null); if (c && OLD_URLS.includes(c.url)) store.set('mm.cfg', {...c, url: DEFAULT_CFG.url}); })();
 
 // Lugares, fichas y easter egg se guardan en el Apps Script para que los vean los dos
 async function saveShared(key, value){
