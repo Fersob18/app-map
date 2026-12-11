@@ -170,34 +170,34 @@ button{font:inherit;cursor:pointer;color:inherit}
 button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 
 /* BONDI MODE */
-.bondi{position:fixed;left:20px;top:calc(68px + env(safe-area-inset-top));width:min(400px,calc(100% - 40px));max-height:calc(100% - 200px);overflow:auto;background:rgba(40,38,30,.92);border-top:3px solid var(--bus);z-index:4;padding:12px 14px 14px;backdrop-filter:blur(6px);--bus:#ffc23d}
+.bondi{position:fixed;left:20px;top:calc(68px + env(safe-area-inset-top));width:min(400px,calc(100% - 40px));max-height:calc(100% - 200px);overflow:auto;background:rgba(44,16,28,.93);border-top:3px solid var(--bus);z-index:4;padding:12px 14px 14px;backdrop-filter:blur(6px);--bus:#e0245e}
 .bondi[hidden]{display:none}
-.bondi h2{margin:0 0 8px;font-size:24px;font-weight:700;color:var(--bus)}
-.bondi input{width:100%;font-size:16px;padding:10px;background:#1b1a14;border:1px solid #5a5440;color:var(--txt)}
+.bondi h2{margin:0 0 8px;font-size:24px;font-weight:700;color:#ff5c8a}
+.bondi input{width:100%;font-size:16px;padding:10px;background:#1f0c15;border:1px solid #5e2a40;color:var(--txt)}
 .bondi input:focus{outline:2px solid var(--bus);border-color:transparent}
-.bondi .sug{border-top-color:var(--bus);background:#1b1a14}
+.bondi .sug{border-top-color:var(--bus);background:#1f0c15}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0 2px;padding-bottom:2px}
 .chips button{flex:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:var(--txt);padding:6px 10px;font-size:14px;border-radius:16px;min-height:34px;white-space:nowrap}
 .from{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 6px;font-size:14px;color:var(--mut)}
 .from button{background:none;border:1px solid rgba(255,255,255,.2);color:var(--txt);padding:4px 9px;font:600 14px "Barlow Condensed",sans-serif;text-transform:uppercase;min-height:32px}
-.from button[aria-pressed=true]{background:var(--bus);color:#1b1a14;border-color:var(--bus)}
+.from button[aria-pressed=true]{background:var(--bus);color:#fff;border-color:var(--bus)}
 .bhint{color:var(--mut);font-size:14px;margin:6px 0 0}
 .berr{color:#ffb4a8;font-size:14px;margin:6px 0 0}
 .opt{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--txt);padding:10px 12px;margin-top:8px;font:inherit}
 .opt:hover,.opt:focus-visible,.opt.on{border-color:var(--bus);outline:none}
 .opt .top2{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.pill{display:inline-grid;place-items:center;min-width:42px;height:28px;padding:0 8px;background:var(--bus);color:#1b1a14;font:700 17px "Barlow Condensed",sans-serif;border-radius:4px}
+.pill{display:inline-grid;place-items:center;min-width:42px;height:28px;padding:0 8px;background:var(--bus);color:#fff;font:700 17px "Barlow Condensed",sans-serif;border-radius:4px}
 .opt .tt{font:700 20px "Barlow Condensed",sans-serif}
 .opt small{display:block;color:var(--mut);font-size:13.5px;margin-top:4px}
 .opt .eta{color:#9df2c0;font-weight:600;font-size:14px}
-.blink{display:inline-block;margin-top:10px;color:var(--bus);font-size:14px}
+.blink{display:inline-block;margin-top:10px;color:#ff7aa2;font-size:14px}
 .stopbox h3{margin:2px 0 8px;font:700 20px "Barlow Condensed",sans-serif;text-transform:uppercase}
 .arrv{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.08)}
 .arrv .w{margin-left:auto;text-align:right;font-weight:600}
 .arrv small{display:block;color:var(--mut);font-weight:400;font-size:12.5px}
 .blines{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .blines button{border:0;cursor:pointer}
-.busmk{background:var(--bus,#ffc23d);color:#1b1a14;font:700 13px "Barlow Condensed",sans-serif;padding:2px 6px;border-radius:4px;border:2px solid #1b1a14;box-shadow:0 2px 5px rgba(0,0,0,.4);white-space:nowrap}
+.busmk{background:#e0245e;color:#fff;font:700 13px "Barlow Condensed",sans-serif;padding:2px 6px;border-radius:4px;border:2px solid #1f0c15;box-shadow:0 2px 5px rgba(0,0,0,.4);white-space:nowrap}
 
 /* diálogos */
 .dlg{position:fixed;inset:0;background:rgba(15,16,40,.6);display:none;place-items:center;z-index:10;padding:16px}
@@ -755,12 +755,12 @@ function setup(){
   map.addLayer({id: 'ruta', type: 'line', source: 'ruta', layout: {'line-cap':'round','line-join':'round'}, paint: {'line-color':'#ff6fb0','line-width':5}});
   const empty = {type: 'FeatureCollection', features: []};
   ['bline', 'bplan', 'bstops'].forEach(id => map.addSource(id, {type: 'geojson', data: empty}));
-  map.addLayer({id: 'bline', type: 'line', source: 'bline', layout: {'line-cap':'round','line-join':'round', visibility: 'none'}, paint: {'line-color': '#e0a21c', 'line-width': 4, 'line-opacity': .85}});
-  map.addLayer({id: 'bplan-bus-b', type: 'line', source: 'bplan', filter: ['==', ['get', 'k'], 'bus'], layout: {'line-cap':'round','line-join':'round', visibility: 'none'}, paint: {'line-color': '#1b1a14', 'line-width': 9}});
-  map.addLayer({id: 'bplan-bus', type: 'line', source: 'bplan', filter: ['==', ['get', 'k'], 'bus'], layout: {'line-cap':'round','line-join':'round', visibility: 'none'}, paint: {'line-color': '#ffc23d', 'line-width': 5}});
+  map.addLayer({id: 'bline', type: 'line', source: 'bline', layout: {'line-cap':'round','line-join':'round', visibility: 'none'}, paint: {'line-color': '#b3123f', 'line-width': 4, 'line-opacity': .85}});
+  map.addLayer({id: 'bplan-bus-b', type: 'line', source: 'bplan', filter: ['==', ['get', 'k'], 'bus'], layout: {'line-cap':'round','line-join':'round', visibility: 'none'}, paint: {'line-color': '#ffffff', 'line-width': 9}});
+  map.addLayer({id: 'bplan-bus', type: 'line', source: 'bplan', filter: ['==', ['get', 'k'], 'bus'], layout: {'line-cap':'round','line-join':'round', visibility: 'none'}, paint: {'line-color': '#e0245e', 'line-width': 5}});
   map.addLayer({id: 'bplan-walk', type: 'line', source: 'bplan', filter: ['==', ['get', 'k'], 'walk'], layout: {'line-cap':'round', visibility: 'none'}, paint: {'line-color': '#24275a', 'line-width': 3.5, 'line-dasharray': [1, 1.6]}});
   map.addLayer({id: 'bstops', type: 'circle', source: 'bstops', minzoom: 14.3, layout: {visibility: 'none'},
-    paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.3, 3.5, 17, 7], 'circle-color': '#ffc23d', 'circle-stroke-color': '#1b1a14', 'circle-stroke-width': 1.6}});
+    paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.3, 3.5, 17, 7], 'circle-color': '#e0245e', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.6}});
   map.on('click', 'bstops', e => { const f = e.features && e.features[0]; if (f) openStop(f.properties.id); });
   map.on('mouseenter', 'bstops', () => map.getCanvas().style.cursor = 'pointer');
   map.on('mouseleave', 'bstops', () => map.getCanvas().style.cursor = '');
