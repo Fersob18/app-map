@@ -1035,7 +1035,7 @@ async function loadShapes0(){
   for (const [line, vs] of Object.entries(data.lines || {})) for (const v of vs){
     const pts = decodePoly(v.p), cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + meters(pts[i - 1], pts[i]));
-    B.shapes.push({line: String(line).toUpperCase(), h: v.h, pts, cum, osm: !!v.osm});
+    B.shapes.push({line: String(line).toUpperCase(), h: v.h, pts, cum, osm: !!(v.osm || v.gps)});
   }
   B.mstops = data.mstops || [];
   $('#bLineList').innerHTML = [...new Set(B.shapes.map(s => s.line))].sort((a, b) => a.localeCompare(b, 'es', {numeric: true})).map(l => `<option value="${esc(l)}">`).join('');
@@ -1088,7 +1088,7 @@ function nearStop(p, sh, tMin, tMax){
   }
   return best;
 }
-const isOsmStop = s => typeof s[0] === 'string' && s[0][0] === 'o';
+const isOsmStop = s => typeof s[0] === 'string' && (s[0][0] === 'o' || s[0][0] === 'v');
 const gmapsTransit = (o, d) => `https://www.google.com/maps/dir/?api=1&origin=${o[1]},${o[0]}&destination=${d[1]},${d[0]}&travelmode=transit`;
 
 // llegadas estimadas con el GPS de los bondis (para paradas sin datos en vivo de la Intendencia)
@@ -1123,8 +1123,10 @@ async function plan(){
   const seen = new Set(); B.plans = [];
   for (const c of cands){
     if (seen.has(c.sh.line)) continue;
-    const up = nearStop(o.p, c.sh, c.a.t - 600, c.a.t + 500); if (!up) continue;
-    const down = nearStop(d, c.sh, Math.max(up.t + 200, c.b.t - 600), c.b.t + 500); if (!down) continue;
+    // líneas de Canelones (recorrido armado por GPS): si no hay parada cargada cerca, se sube/baja en el punto más cercano de la ruta
+    const virt = (pr, name) => ({s: ['v' + Math.round(pr.t), pr.q[0], pr.q[1], name], dp: pr.d, t: pr.t});
+    const up = nearStop(o.p, c.sh, c.a.t - 600, c.a.t + 500) || (c.sh.osm ? virt(c.a, 'la ruta del bondi') : null); if (!up) continue;
+    const down = nearStop(d, c.sh, Math.max(up.t + 200, c.b.t - 600), c.b.t + 500) || (c.sh.osm && c.b.t > up.t + 200 ? virt(c.b, 'el punto más cercano de la ruta') : null); if (!down) continue;
     const walk1 = up.dp, ride = down.t - up.t, walk2 = meters([down.s[1], down.s[2]], d);
     seen.add(c.sh.line);
     B.plans.push({line: c.sh.line, h: c.sh.h, sh: c.sh, up, down, walk1, ride, walk2, mins: Math.round(walk1 / 75 + ride / 280 + walk2 / 75)});
