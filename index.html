@@ -278,7 +278,7 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 <div class="dlg" id="dCfg" role="dialog" aria-modal="true" aria-labelledby="hCfg">
   <form class="box" id="fCfg">
     <h2 class="cond" id="hCfg">Conectar Google Calendar</h2>
-    <p>Pegá la URL de tu Apps Script (termina en /exec) y el token de Code.gs. Se guarda solo en este navegador.</p>
+    <p>La app ya viene conectada al calendario de Misiones. Cambiá estos datos solo si querés usar otro; “Restablecer” vuelve al de siempre.</p>
     <label for="iUrl">URL de la aplicación web</label>
     <input id="iUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
     <label for="iTok">Token</label>
@@ -287,7 +287,7 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
       <label for="iInv">Link para Patricia (abre la app ya conectada)</label>
       <div style="display:flex;gap:8px"><input id="iInv" type="text" readonly><button type="button" class="btn" id="invCopy">Copiar</button></div>
     </div>
-    <div class="row cond"><button type="button" class="btn ghost" id="cfgX">Cancelar</button><button type="button" class="btn ghost" id="cfgDemo">Usar demo</button><button class="btn">Guardar</button></div>
+    <div class="row cond"><button type="button" class="btn ghost" id="cfgX">Cancelar</button><button type="button" class="btn ghost" id="cfgDemo">Restablecer</button><button class="btn">Guardar</button></div>
   </form>
 </div>
 <div class="dlg" id="dNew" role="dialog" aria-modal="true" aria-labelledby="hNew">
@@ -375,7 +375,12 @@ let events = [], places = store.get('mm.places', []), markers = [], sel = null, 
 let done = new Set(store.get('mm.done', []));
 let hot = store.get('mm.hot', null) || {credit: 0, hotUntil: 0};
 let sharedStats = store.get('mm.stats', {});
-const cfg = () => store.get('mm.cfg', null);
+// Calendario por defecto de la app: cualquiera que abra la página entra conectado
+const DEFAULT_CFG = {
+  url: 'https://script.google.com/macros/s/AKfycbyrVXvO5qXRY2wJHlfg7ic882JCtmbPt8fFtudVCyyabmZk48WmO2RBAEEQ2tq_dpfnUg/exec',
+  token: 'EL-grandioso-tremendo-asombroso-mapa-de-pato-y-fer'
+};
+const cfg = () => store.get('mm.cfg', null) || (DEFAULT_CFG.url ? DEFAULT_CFG : null);
 
 // Lugares, fichas y easter egg se guardan en el Apps Script para que los vean los dos
 async function saveShared(key, value){
@@ -887,7 +892,7 @@ $('#invCopy').onclick = async () => {
   catch{ $('#iInv').select(); toast('Seleccionado: copialo con el menú del celular'); }
 };
 $('#cfgX').onclick = () => $('#dCfg').classList.remove('on');
-$('#cfgDemo').onclick = () => { try{ localStorage.removeItem('mm.cfg'); }catch{} $('#dCfg').classList.remove('on'); load(); };
+$('#cfgDemo').onclick = () => { try{ localStorage.removeItem('mm.cfg'); }catch{} $('#dCfg').classList.remove('on'); toast('Volviste al calendario por defecto'); load(); };
 $('#fCfg').onsubmit = ev => {
   ev.preventDefault();
   const url = $('#iUrl').value.trim(), token = $('#iTok').value.trim();
