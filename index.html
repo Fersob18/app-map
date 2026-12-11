@@ -197,8 +197,21 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .arrv small{display:block;color:var(--mut);font-weight:400;font-size:12.5px}
 .blines{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .blines button{border:0;cursor:pointer}
-.busmk{background:#e0245e;color:#fff;font:700 13px "Barlow Condensed",sans-serif;padding:2px 6px;border-radius:4px;border:2px solid #1f0c15;box-shadow:0 2px 5px rgba(0,0,0,.4);white-space:nowrap}
+.busmk{background:#e0245e;color:#fff;font:700 13px "Barlow Condensed",sans-serif;padding:1px 6px;border-radius:10px;border:2px solid #fff;cursor:default;box-shadow:0 2px 5px rgba(0,0,0,.4);white-space:nowrap}
 
+.bhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bhead h2{margin:0 0 8px}
+.bmin{background:none;border:1px solid rgba(255,255,255,.2);color:var(--txt);width:36px;height:32px;font-size:16px}
+.bondi.min .bbody{display:none}
+.bondi.min .bhead h2{margin:0;cursor:pointer}
+.bondi{overscroll-behavior:contain}
+.lsearch{display:flex;gap:6px;margin:6px 0 2px}
+.lsearch input{flex:1}
+.lsearch button{background:var(--bus);color:#fff;border:0;padding:0 14px;font-size:16px;font-weight:700;min-height:40px}
+.dirs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.dirs button{display:flex;align-items:center;gap:6px;background:none;border:1px solid rgba(255,255,255,.2);color:var(--txt);padding:5px 9px;font-size:13.5px;min-height:34px;text-align:left}
+.dirs button[aria-pressed=true]{border-color:var(--bus);background:rgba(224,36,94,.2)}
+.dirs i{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
 /* diálogos */
 .dlg{position:fixed;inset:0;background:rgba(15,16,40,.6);display:none;place-items:center;z-index:10;padding:16px}
 .dlg.on{display:grid}
@@ -295,14 +308,21 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 <section class="card sh" id="card" aria-live="polite" hidden></section>
 <section class="list sh" id="list" hidden></section>
 <section class="bondi" id="bondi" hidden>
-  <h2 class="cond">Bondi mode</h2>
-  <div class="ac">
-    <input id="bTo" type="text" placeholder="¿A dónde vas? Escribí una dirección o lugar" maxlength="150" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bSug">
-    <ul class="sug" id="bSug" role="listbox" hidden></ul>
+  <div class="bhead"><h2 class="cond">Bondi mode</h2><button class="bmin" id="bMin" aria-expanded="true" aria-label="Achicar o agrandar el panel">▾</button></div>
+  <div class="bbody">
+    <div class="ac">
+      <input id="bTo" type="text" placeholder="¿A dónde vas? Escribí una dirección o lugar" maxlength="150" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bSug">
+      <ul class="sug" id="bSug" role="listbox" hidden></ul>
+    </div>
+    <div class="chips" id="bChips"></div>
+    <div class="from cond"><span>Desde</span><button data-from="me" aria-pressed="true">Mi ubicación</button><button data-from="casa" aria-pressed="false">Casa</button><button data-from="map" aria-pressed="false">Mapa</button><button data-from="custom" aria-pressed="false">Otro lugar</button></div>
+    <div class="ac" id="bFromBox" hidden>
+      <input id="bFrom" type="text" placeholder="¿Desde dónde salís? Escribí una dirección" maxlength="150" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bFromSug">
+      <ul class="sug" id="bFromSug" role="listbox" hidden></ul>
+    </div>
+    <form class="lsearch" id="bLineForm"><input id="bLine" type="text" placeholder="Buscar línea: 181, D10, 701…" maxlength="10" autocomplete="off" autocapitalize="characters" list="bLineList"><datalist id="bLineList"></datalist><button class="cond">Ver</button></form>
+    <div id="bOut"><p class="bhint">Elegí a dónde vas para ver qué bondi te sirve, buscá una línea, o acercá el mapa y tocá una parada para ver cuándo pasa el próximo.</p></div>
   </div>
-  <div class="chips" id="bChips"></div>
-  <div class="from cond"><span>Desde</span><button data-from="me" aria-pressed="true">Mi ubicación</button><button data-from="casa" aria-pressed="false">Casa</button><button data-from="map" aria-pressed="false">Centro del mapa</button></div>
-  <div id="bOut"><p class="bhint">Elegí a dónde vas para ver qué bondi te sirve, o acercá el mapa y tocá una parada para ver cuándo pasa el próximo.</p></div>
 </section>
 
 <div class="obj sh" id="obj"></div>
@@ -975,25 +995,19 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- BONDI MODE ---------- */
-const B = {stops: null, shapes: null, from: 'me', dest: null, stop: null, stopTimer: null, live: [], liveTimer: null, liveLine: null, plans: []};
+const B = {stops: null, mstops: [], shapes: null, from: 'me', fromPt: null, dest: null, stop: null, stopTimer: null,
+           live: [], liveTimer: null, liveLine: null, liveData: [], liveDir: 'all', plans: [], view: 'home'};
 const LAT0 = -34.85, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KY = 110540;
 const mxy = (lng, lat) => [lng * KX, lat * KY];
 const meters = (a, b) => Math.hypot((a[0] - b[0]) * KX, (a[1] - b[1]) * KY);
 const fmtM = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+const BUS_SPEED = 300;   // metros por minuto (~18 km/h) para estimar llegadas por GPS
+const DIR_COLORS = ['#e0245e', '#7b4bd6', '#1f8a8a', '#d9741c'];
 
 async function bapi(op, params = {}){
   const c = cfg(); if (!c) throw new Error('Conectá el calendario (Agenda) para usar Bondi mode');
   const r = await fetch(`${c.url}?${new URLSearchParams({token: c.token, action: 'bus', op, ...params})}`);
   const j = await r.json(); if (j.error) throw new Error(j.error); return j;
-}
-function loadStops(){ return B.stopsP || (B.stopsP = loadStops0().catch(e => { B.stopsP = null; throw e; })); }
-async function loadStops0(){
-  if (B.stops) return B.stops;
-  const c = store.get('mm.bstops', null);
-  if (c && Date.now() - c.t < 7 * 864e5 && c.s && c.s.length){ B.stops = c.s; }
-  else { const j = await bapi('stops'); B.stops = j.stops; store.set('mm.bstops', {t: Date.now(), s: B.stops}); }
-  map.getSource('bstops').setData({type: 'FeatureCollection', features: B.stops.map(s => ({type: 'Feature', properties: {id: s[0]}, geometry: {type: 'Point', coordinates: [s[1], s[2]]}}))});
-  return B.stops;
 }
 function decodePoly(str){
   const pts = []; let i = 0, lat = 0, lng = 0;
@@ -1009,21 +1023,34 @@ function decodePoly(str){
 function loadShapes(){ return B.shapesP || (B.shapesP = loadShapes0().catch(e => { B.shapesP = null; throw e; })); }
 async function loadShapes0(){
   if (B.shapes) return B.shapes;
-  let data = null; const c = store.get('mm.bshapes', null);
-  if (c && Date.now() - c.t < 14 * 864e5) data = c.d;
+  let data = null; const c = store.get('mm.bshapes2', null);
+  if (c && Date.now() - c.t < 864e5) data = c.d;   // se renueva cada día (por si se rearmaron los recorridos)
   if (!data){
     const k = cfg(); if (!k) throw new Error('Conectá el calendario (Agenda) para usar Bondi mode');
     data = await (await fetch(`${k.url}?${new URLSearchParams({token: k.token, action: 'bus', op: 'shapes'})}`)).json();
     if (data.error) throw new Error(data.error);
-    store.set('mm.bshapes', {t: Date.now(), d: data});
+    store.set('mm.bshapes2', {t: Date.now(), d: data}); try{ localStorage.removeItem('mm.bshapes'); }catch{}
   }
   B.shapes = [];
   for (const [line, vs] of Object.entries(data.lines || {})) for (const v of vs){
     const pts = decodePoly(v.p), cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + meters(pts[i - 1], pts[i]));
-    B.shapes.push({line, h: v.h, pts, cum});
+    B.shapes.push({line: String(line).toUpperCase(), h: v.h, pts, cum, osm: !!v.osm});
   }
+  B.mstops = data.mstops || [];
+  $('#bLineList').innerHTML = [...new Set(B.shapes.map(s => s.line))].sort((a, b) => a.localeCompare(b, 'es', {numeric: true})).map(l => `<option value="${esc(l)}">`).join('');
   return B.shapes;
+}
+function loadStops(){ return B.stopsP || (B.stopsP = loadStops0().catch(e => { B.stopsP = null; throw e; })); }
+async function loadStops0(){
+  if (B.stops) return B.stops;
+  let im = null; const c = store.get('mm.bstops', null);
+  if (c && Date.now() - c.t < 7 * 864e5 && c.s && c.s.length) im = c.s;
+  else { im = (await bapi('stops')).stops; store.set('mm.bstops', {t: Date.now(), s: im}); }
+  try{ await loadShapes(); }catch(e){}
+  B.stops = im.concat(B.mstops);   // paradas de la Intendencia + metropolitanas (OpenStreetMap)
+  map.getSource('bstops').setData({type: 'FeatureCollection', features: B.stops.map(s => ({type: 'Feature', properties: {id: s[0]}, geometry: {type: 'Point', coordinates: [s[1], s[2]]}}))});
+  return B.stops;
 }
 // distancia de un punto a un recorrido y cuántos metros del recorrido hay hasta ese punto
 function project(p, sh){
@@ -1036,55 +1063,77 @@ function project(p, sh){
   }
   return best;
 }
-function slice(sh, t1, t2){
-  const out = [];
-  for (let i = 0; i < sh.pts.length; i++) if (sh.cum[i] > t1 && sh.cum[i] < t2) out.push(sh.pts[i]);
-  return out;
+const slice = (sh, t1, t2) => sh.pts.filter((_, i) => sh.cum[i] > t1 && sh.cum[i] < t2);
+const bbox = all => all.reduce((b, c) => [[Math.min(b[0][0], c[0]), Math.min(b[0][1], c[1])], [Math.max(b[1][0], c[0]), Math.max(b[1][1], c[1])]], [all[0], all[0]]);
+// el panel no tiene que tapar lo que se muestra en el mapa
+function fitPad(){
+  if (innerWidth <= 700){ const r = $('#bondi').getBoundingClientRect(); return {top: Math.min(r.bottom + 16, innerHeight * .6), bottom: 96, left: 30, right: 30}; }
+  return {top: 90, bottom: 60, left: 450, right: 60};
 }
 function origin(){
+  if (B.from === 'custom' && B.fromPt) return B.fromPt;
   if (B.from === 'me' && me) return {p: me, name: 'tu ubicación'};
   const casa = places.find(p => /casa/i.test(p.name));
   if (B.from === 'casa' && casa) return {p: [casa.lng, casa.lat], name: 'Casa'};
-  if (B.from === 'me' && !me){ locate(false); }
-  const c = map.getCenter(); return {p: [c.lng, c.lat], name: B.from === 'casa' ? 'el centro del mapa (no tenés “Casa”)' : (B.from === 'me' ? 'el centro del mapa (sin ubicación)' : 'el centro del mapa')};
+  if (B.from === 'me' && !me) locate(false);
+  const c = map.getCenter();
+  return {p: [c.lng, c.lat], name: {casa: 'el centro del mapa (no tenés “Casa”)', me: 'el centro del mapa (sin ubicación)', custom: 'el centro del mapa (elegí un lugar)'}[B.from] || 'el centro del mapa'};
 }
 function nearStop(p, sh, tMin, tMax){
   let best = null;
   for (const s of B.stops){
-    const sp = [s[1], s[2]], dp = meters(p, sp); if (dp > 900) continue;
-    const pr = project(sp, sh); if (pr.d > 40 || pr.t < tMin || pr.t > tMax) continue;
+    const sp = [s[1], s[2]], dp = meters(p, sp); if (dp > 1200) continue;
+    const pr = project(sp, sh); if (pr.d > 45 || pr.t < tMin || pr.t > tMax) continue;
     if (!best || dp < best.dp) best = {s, dp, t: pr.t};
   }
   return best;
 }
+const isOsmStop = s => typeof s[0] === 'string' && s[0][0] === 'o';
 const gmapsTransit = (o, d) => `https://www.google.com/maps/dir/?api=1&origin=${o[1]},${o[0]}&destination=${d[1]},${d[0]}&travelmode=transit`;
+
+// llegadas estimadas con el GPS de los bondis (para paradas sin datos en vivo de la Intendencia)
+async function gpsEta(line, stopPt){
+  const vs = B.shapes.filter(s => s.line === String(line).toUpperCase());
+  const j = await bapi('live', {lines: line}); const out = [];
+  for (const b of j.buses || []){
+    let best = null;
+    for (const sh of vs){
+      const st = project(stopPt, sh); if (st.d > 60) continue;
+      const bp = project([b.lng, b.lat], sh); if (bp.d > 120 || bp.t > st.t) continue;
+      const m = (st.t - bp.t) / BUS_SPEED; if (!best || m < best.m) best = {m, dist: st.t - bp.t, dest: b.dest || sh.h};
+    }
+    if (best) out.push(best);
+  }
+  return out.sort((a, b) => a.m - b.m);
+}
 
 async function plan(){
   const out = $('#bOut'); if (!B.dest) return;
+  B.view = 'plan'; clearLive();
   out.innerHTML = '<p class="bhint">Buscando bondis…</p>';
   try{ await Promise.all([loadStops(), loadShapes()]); }
   catch(e){ out.innerHTML = `<p class="berr">${esc(e.message)}</p><a class="blink" href="${gmapsTransit(origin().p, B.dest.p)}" target="_blank" rel="noopener">Ver la ruta en bondi en Google Maps ›</a>`; return; }
   const o = origin(), d = B.dest.p, cands = [];
   for (const sh of B.shapes){
-    const a = project(o.p, sh); if (a.d > 750) continue;
-    const b = project(d, sh); if (b.d > 750 || b.t - a.t < 300) continue;
+    const a = project(o.p, sh); if (a.d > 900) continue;
+    const b = project(d, sh); if (b.d > 900 || b.t - a.t < 300) continue;
     cands.push({sh, a, b, score: (a.d + b.d) / 75 + (b.t - a.t) / 280});
   }
   cands.sort((x, y) => x.score - y.score);
   const seen = new Set(); B.plans = [];
   for (const c of cands){
     if (seen.has(c.sh.line)) continue;
-    const up = nearStop(o.p, c.sh, c.a.t - 500, c.a.t + 400); if (!up) continue;
-    const down = nearStop(d, c.sh, Math.max(up.t + 200, c.b.t - 500), c.b.t + 400); if (!down) continue;
+    const up = nearStop(o.p, c.sh, c.a.t - 600, c.a.t + 500); if (!up) continue;
+    const down = nearStop(d, c.sh, Math.max(up.t + 200, c.b.t - 600), c.b.t + 500); if (!down) continue;
     const walk1 = up.dp, ride = down.t - up.t, walk2 = meters([down.s[1], down.s[2]], d);
     seen.add(c.sh.line);
     B.plans.push({line: c.sh.line, h: c.sh.h, sh: c.sh, up, down, walk1, ride, walk2, mins: Math.round(walk1 / 75 + ride / 280 + walk2 / 75)});
-    if (B.plans.length >= 4) break;
+    if (B.plans.length >= 5) break;
   }
   B.plans.sort((x, y) => x.mins - y.mins);
   const link = `<a class="blink" href="${gmapsTransit(o.p, d)}" target="_blank" rel="noopener">${B.plans.length ? 'Ver combinaciones' : 'Ver la ruta con combinaciones'} en Google Maps ›</a>`;
   if (!B.plans.length){
-    out.innerHTML = `<p class="bhint">Desde ${esc(o.name)} no hay un bondi directo hasta <b>${esc(B.dest.name)}</b> (o el destino está fuera de Montevideo).</p>${link}`;
+    out.innerHTML = `<p class="bhint">Desde ${esc(o.name)} no encontré un bondi directo hasta <b>${esc(B.dest.name)}</b>.</p>${link}`;
     drawPlan(null); return;
   }
   out.innerHTML = `<p class="bhint">Desde ${esc(o.name)} hasta <b>${esc(B.dest.name)}</b>:</p>` + B.plans.map((p, i) => `
@@ -1095,12 +1144,20 @@ async function plan(){
     </button>`).join('') + link;
   drawPlan(B.plans[0]);
   B.plans.forEach(async (p, i) => {
+    const el = () => $('#eta' + i);
     try{
-      const j = await bapi('upcoming', {id: p.up.s[0], lines: p.line});
-      const n = (j.buses || []).filter(b => String(b.line) === String(p.line) && b.eta != null).sort((a, b) => a.eta - b.eta);
-      const el = $('#eta' + i); if (!el) return;
-      el.textContent = n.length ? `Próximo en ${Math.max(0, Math.round(n[0].eta / 60))} min${n[1] ? ` · después en ${Math.round(n[1].eta / 60)} min` : ''}` : 'Sin datos en vivo para esta parada';
-    }catch(e){ const el = $('#eta' + i); if (el) el.textContent = 'Sin datos en vivo'; }
+      let txt = '';
+      if (!isOsmStop(p.up.s)){
+        const j = await bapi('upcoming', {id: p.up.s[0], lines: p.line});
+        const n = (j.buses || []).filter(b => String(b.line).toUpperCase() === p.line && b.eta != null).sort((a, b) => a.eta - b.eta);
+        if (n.length) txt = `Próximo en ${Math.max(0, Math.round(n[0].eta / 60))} min${n[1] ? ` · después en ${Math.round(n[1].eta / 60)} min` : ''}`;
+      }
+      if (!txt){
+        const g = await gpsEta(p.line, [p.up.s[1], p.up.s[2]]);
+        txt = g.length ? `Próximo en ≈ ${Math.max(1, Math.round(g[0].m))} min (estimado por GPS)` : 'Sin datos en vivo para esta parada';
+      }
+      if (el()) el().textContent = txt;
+    }catch(e){ if (el()) el().textContent = 'Sin datos en vivo'; }
   });
 }
 function drawPlan(p){
@@ -1109,73 +1166,107 @@ function drawPlan(p){
   const o = origin().p, up = [p.up.s[1], p.up.s[2]], dn = [p.down.s[1], p.down.s[2]];
   const L = (k, c) => ({type: 'Feature', properties: {k}, geometry: {type: 'LineString', coordinates: c}});
   src.setData({type: 'FeatureCollection', features: [L('walk', [o, up]), L('bus', [up, ...slice(p.sh, p.up.t, p.down.t), dn]), L('walk', [dn, B.dest.p])]});
-  const all = [o, up, dn, B.dest.p], bb = all.reduce((b, c) => [[Math.min(b[0][0], c[0]), Math.min(b[0][1], c[1])], [Math.max(b[1][0], c[0]), Math.max(b[1][1], c[1])]], [all[0], all[0]]);
-  map.fitBounds(bb, {padding: innerWidth <= 700 ? {top: 380, bottom: 100, left: 40, right: 40} : {top: 120, bottom: 80, left: 460, right: 80}, maxZoom: 16});
+  map.fitBounds(bbox([o, up, dn, B.dest.p]), {padding: fitPad(), maxZoom: 16});
 }
-$('#bOut').addEventListener('click', ev => {
-  const pl = ev.target.closest('[data-plan]');
-  if (pl){ document.querySelectorAll('.opt').forEach(x => x.classList.toggle('on', x === pl)); drawPlan(B.plans[+pl.dataset.plan]); return; }
-  const ln = ev.target.closest('[data-line]'); if (ln) showLine(ln.dataset.line);
-  if (ev.target.closest('[data-stopclose]')){ closeStop(); }
-});
 
-// paradas: próximos bondis
+// paradas: próximos bondis, agrupados por línea y destino
 async function openStop(id){
   const s = (B.stops || []).find(x => String(x[0]) === String(id)); if (!s) return;
-  B.stop = s; clearInterval(B.stopTimer);
-  const out = $('#bOut');
-  out.innerHTML = `<div class="stopbox"><h3>Parada ${esc(s[3])}</h3><p class="bhint">Cargando líneas…</p></div>`;
+  B.stop = s; B.view = 'stop'; clearInterval(B.stopTimer); setMin(false);
+  const out = $('#bOut'), head = `<h3>Parada ${esc(s[3])}</h3>`;
+  out.innerHTML = `<div class="stopbox">${head}<p class="bhint">Cargando líneas…</p></div>`;
   try{
-    const j = await bapi('lines', {id: s[0]}); if (B.stop !== s) return;
-    s.lines = j.lines || [];
+    s.lines = isOsmStop(s) ? (s[4] || []) : ((await bapi('lines', {id: s[0]})).lines || []);
+    if (B.stop !== s) return;
     const refresh = async () => {
       if (B.stop !== s || $('#bondi').hidden) return clearInterval(B.stopTimer);
-      let arr = [];
-      try{ arr = s.lines.length ? (await bapi('upcoming', {id: s[0], lines: s.lines.join(',')})).buses || [] : []; }catch(e){}
+      let rows = [];
+      try{
+        if (!isOsmStop(s) && s.lines.length){
+          const arr = ((await bapi('upcoming', {id: s[0], lines: s.lines.join(',')})).buses || []).filter(b => b.eta != null);
+          rows = arr.map(b => ({line: String(b.line), dest: b.dest || b.sub || '', m: b.eta / 60, dist: b.dist, info: [b.company, b.ac === 'Si' || b.ac === true ? 'aire' : ''].filter(Boolean).join(' · ')}));
+        } else {
+          await loadShapes();
+          for (const l of s.lines.slice(0, 6)) (await gpsEta(l, [s[1], s[2]])).slice(0, 3).forEach(g => rows.push({line: l, dest: g.dest, m: g.m, dist: g.dist, info: 'estimado por GPS'}));
+        }
+      }catch(e){}
       if (B.stop !== s) return;
-      arr = arr.filter(b => b.eta != null).sort((a, b) => a.eta - b.eta).slice(0, 10);
-      out.innerHTML = `<div class="stopbox"><h3>Parada ${esc(s[3])}</h3>
+      const groups = {};
+      rows.sort((a, b) => a.m - b.m).forEach(r => { const k = r.line + '|' + r.dest; (groups[k] = groups[k] || []).push(r); });
+      const list = Object.values(groups).slice(0, 10);
+      out.innerHTML = `<div class="stopbox">${head}
         <div class="blines">${s.lines.map(l => `<button class="pill" data-line="${esc(l)}" title="Ver recorrido y bondis en vivo">${esc(l)}</button>`).join('')}</div>
-        ${arr.length ? arr.map(b => `<div class="arrv"><span class="pill">${esc(b.line)}</span><span>→ ${esc(b.dest || b.sub || '')}<small>${esc([b.company, b.ac === 'Si' || b.ac === true ? 'aire' : ''].filter(Boolean).join(' · '))}</small></span><span class="w">${Math.max(0, Math.round(b.eta / 60))} min<small>${b.dist != null ? fmtM(b.dist) : ''}</small></span></div>`).join('')
+        ${list.length ? list.map(g => `<div class="arrv"><span class="pill">${esc(g[0].line)}</span><span>→ ${esc(g[0].dest)}<small>${esc(g[0].info || '')}</small></span><span class="w">${Math.max(0, Math.round(g[0].m))} min<small>${g.slice(1, 3).map(x => Math.round(x.m) + ' min').join(' · ') || (g[0].dist != null ? fmtM(g[0].dist) : '')}</small></span></div>`).join('')
           : '<p class="bhint">No hay datos en vivo ahora para esta parada.</p>'}
         <p class="bhint">Se actualiza cada 30 s · tocá una línea para ver su recorrido y dónde vienen los bondis.</p>
-        <button class="blink" data-stopclose style="background:none;border:0;padding:0">‹ Volver</button></div>`;
+        <button class="blink" data-back style="background:none;border:0;padding:0">‹ Volver</button></div>`;
     };
     await refresh(); B.stopTimer = setInterval(refresh, 30e3);
-  }catch(e){ out.innerHTML = `<div class="stopbox"><h3>Parada ${esc(s[3])}</h3><p class="berr">${esc(e.message)}</p></div>`; }
+  }catch(e){ out.innerHTML = `<div class="stopbox">${head}<p class="berr">${esc(e.message)}</p><button class="blink" data-back style="background:none;border:0;padding:0">‹ Volver</button></div>`; }
 }
-function closeStop(skipPlan){
-  B.stop = null; clearInterval(B.stopTimer);
-  if (skipPlan) return;
-  if (B.dest) plan(); else $('#bOut').innerHTML = '<p class="bhint">Elegí a dónde vas, o tocá una parada en el mapa.</p>';
+function back(){
+  B.stop = null; clearInterval(B.stopTimer); clearLive();
+  if (B.dest) plan(); else { B.view = 'home'; $('#bOut').innerHTML = '<p class="bhint">Elegí a dónde vas, buscá una línea o tocá una parada en el mapa.</p>'; }
 }
 
-// línea: recorrido + bondis en vivo
+// línea: recorrido + bondis en vivo, con filtro por sentido
+function clearLive(){
+  clearInterval(B.liveTimer); B.live.forEach(m => m.remove()); B.live = []; B.liveLine = null; B.liveData = [];
+  if (map.getSource('bline')) map.getSource('bline').setData({type: 'FeatureCollection', features: []});
+}
+function drawLive(){
+  B.live.forEach(m => m.remove());
+  const dirs = [...new Set(B.liveData.map(b => b.dest || '?'))];
+  B.live = B.liveData.filter(b => B.liveDir === 'all' || (b.dest || '?') === B.liveDir).map(b => {
+    const el = document.createElement('div'); el.className = 'busmk'; el.textContent = b.line;
+    el.style.background = DIR_COLORS[Math.max(0, dirs.indexOf(b.dest || '?')) % DIR_COLORS.length];
+    el.title = `${b.line} → ${b.dest || ''}`;
+    return new maplibregl.Marker({element: el}).setLngLat([b.lng, b.lat]).addTo(map);
+  });
+  const box = $('#bLiveDirs'); if (!box) return;
+  const count = d => B.liveData.filter(b => (b.dest || '?') === d).length;
+  box.innerHTML = `<button data-dir="all" aria-pressed="${B.liveDir === 'all'}">Todos (${B.liveData.length})</button>` +
+    dirs.map((d, i) => `<button data-dir="${esc(d)}" aria-pressed="${B.liveDir === d}"><i style="background:${DIR_COLORS[i % DIR_COLORS.length]}"></i>→ ${esc(d)} (${count(d)})</button>`).join('');
+}
 async function showLine(line){
-  B.liveLine = line; clearInterval(B.liveTimer);
+  line = String(line).trim().toUpperCase(); if (!line) return;
+  clearLive(); clearInterval(B.stopTimer); B.stop = null; B.view = 'line'; B.liveLine = line; B.liveDir = 'all';
+  if (map.getSource('bplan')) map.getSource('bplan').setData({type: 'FeatureCollection', features: []});
+  $('#bOut').innerHTML = `<div class="stopbox"><h3>Línea ${esc(line)}</h3><div class="dirs" id="bLiveDirs"></div><p class="bhint" id="bLiveInfo">Buscando bondis en vivo…</p><button class="blink" data-back style="background:none;border:0;padding:0">‹ Volver</button></div>`;
+  let vs = [];
   try{
     await loadShapes();
-    const vs = B.shapes.filter(s => String(s.line) === String(line));
+    vs = B.shapes.filter(s => s.line === line);
     map.getSource('bline').setData({type: 'FeatureCollection', features: vs.map(v => ({type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: v.pts}}))});
-    if (vs.length){
-      const all = vs.flatMap(v => v.pts), bb = all.reduce((b, c) => [[Math.min(b[0][0], c[0]), Math.min(b[0][1], c[1])], [Math.max(b[1][0], c[0]), Math.max(b[1][1], c[1])]], [all[0], all[0]]);
-      map.fitBounds(bb, {padding: innerWidth <= 700 ? {top: 380, bottom: 100, left: 30, right: 30} : {top: 100, bottom: 60, left: 460, right: 60}});
-    }
-  }catch(e){ toast('Recorrido: ' + e.message, 4000); }
+    if (vs.length){ map.fitBounds(bbox(vs.flatMap(v => v.pts)), {padding: fitPad()}); }
+  }catch(e){}
   const tick = async () => {
     if (B.liveLine !== line || $('#bondi').hidden) return clearInterval(B.liveTimer);
     try{
-      const j = await bapi('live', {lines: line});
-      B.live.forEach(m => m.remove());
-      B.live = (j.buses || []).map(b => {
-        const el = document.createElement('div'); el.className = 'busmk'; el.textContent = `${b.line} → ${(b.dest || '').slice(0, 14)}`;
-        return new maplibregl.Marker({element: el}).setLngLat([b.lng, b.lat]).addTo(map);
-      });
-      toast(`${B.live.length} bondis de la ${line} en vivo`, 1800);
-    }catch(e){ toast('En vivo: ' + e.message, 4000); clearInterval(B.liveTimer); }
+      const j = await bapi('live', {lines: line}); if (B.liveLine !== line) return;
+      B.liveData = j.buses || []; drawLive();
+      const info = $('#bLiveInfo');
+      if (info) info.textContent = B.liveData.length ? `${B.liveData.length} bondis en vivo · se actualiza cada 15 s${vs.length ? '' : ' · sin recorrido cargado para esta línea'}`
+                                                    : `No hay bondis de la ${line} en vivo ahora${vs.length ? '' : ' (y no tengo su recorrido)'}.`;
+      if (!vs.length && B.liveData.length && !tick.fit){ tick.fit = 1; map.fitBounds(bbox(B.liveData.map(b => [b.lng, b.lat])), {padding: fitPad(), maxZoom: 14}); }
+    }catch(e){ const info = $('#bLiveInfo'); if (info) info.textContent = 'En vivo: ' + e.message; clearInterval(B.liveTimer); }
   };
   await tick(); B.liveTimer = setInterval(tick, 15e3);
 }
+
+$('#bOut').addEventListener('click', ev => {
+  const pl = ev.target.closest('[data-plan]');
+  if (pl){ document.querySelectorAll('.opt').forEach(x => x.classList.toggle('on', x === pl)); drawPlan(B.plans[+pl.dataset.plan]); if (innerWidth <= 700){ setMin(true); drawPlan(B.plans[+pl.dataset.plan]); } return; }
+  const dir = ev.target.closest('[data-dir]'); if (dir){ B.liveDir = dir.dataset.dir; drawLive(); return; }
+  const ln = ev.target.closest('[data-line]'); if (ln){ showLine(ln.dataset.line); return; }
+  if (ev.target.closest('[data-back]')) back();
+});
+$('#bLineForm').onsubmit = ev => { ev.preventDefault(); const v = $('#bLine').value; $('#bLine').blur(); showLine(v); };
+
+// panel achicable (sobre todo en el celular)
+function setMin(on){ $('#bondi').classList.toggle('min', on); $('#bMin').setAttribute('aria-expanded', !on); $('#bMin').textContent = on ? '▴' : '▾'; }
+$('#bMin').onclick = () => setMin(!$('#bondi').classList.contains('min'));
+$('#bondi .bhead h2').onclick = () => { if ($('#bondi').classList.contains('min')) setMin(false); };
 
 function bondiChips(){
   const g = groups(), items = [...g.places, ...g.main, ...g.side].filter(x => x.lat != null).slice(0, 12);
@@ -1184,20 +1275,22 @@ function bondiChips(){
 $('#bChips').addEventListener('click', ev => {
   const b = ev.target.closest('[data-dest]'); if (!b) return;
   const it = findIt(b.dataset.dest); if (!it) return;
-  B.dest = {p: [it.lng, it.lat], name: it.place ? it.title : (it.location || it.title)}; $('#bTo').value = B.dest.name; closeStop(true); plan();
+  B.dest = {p: [it.lng, it.lat], name: it.place ? it.title : (it.location || it.title)}; $('#bTo').value = B.dest.name; plan();
 });
-document.querySelector('.from').addEventListener('click', ev => {
+document.querySelector('#bondi .from').addEventListener('click', ev => {
   const b = ev.target.closest('[data-from]'); if (!b) return;
   B.from = b.dataset.from; document.querySelectorAll('[data-from]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('#bFromBox').hidden = B.from !== 'custom';
+  if (B.from === 'custom'){ setTimeout(() => $('#bFrom').focus(), 30); if (!B.fromPt) return; }
   if (B.from === 'me') locate(false);
   if (B.dest) plan();
 });
-// autocompletado del destino (misma fuente que Nueva misión)
-(() => {
-  const inp = $('#bTo'), list = $('#bSug'); let items = [], idx = -1, ctl = null, t = null;
+// autocompletado de lugares (Photon / OpenStreetMap) para destino y origen
+function placeAC(inp, list, onPick){
+  let items = [], idx = -1, ctl = null, t = null;
   const hide = () => { list.hidden = true; inp.setAttribute('aria-expanded', false); idx = -1; };
   const draw = msg => { list.innerHTML = msg ? `<li class="msg">${esc(msg)}</li>` : items.map((it, i) => `<li role="option" data-i="${i}" aria-selected="${i === idx}"><b>${esc(it.name)}</b><small>${esc(it.sub)}</small></li>`).join(''); list.hidden = false; inp.setAttribute('aria-expanded', true); };
-  const choose = i => { const it = items[i]; if (!it) return; inp.value = it.name; hide(); B.dest = {p: [it.lng, it.lat], name: it.name}; closeStop(true); plan(); };
+  const choose = i => { const it = items[i]; if (!it) return; inp.value = it.name; hide(); inp.blur(); onPick({p: [it.lng, it.lat], name: it.name}); };
   inp.addEventListener('input', () => {
     clearTimeout(t); const q = inp.value.trim(); if (q.length < 3){ hide(); return; }
     draw('Buscando…');
@@ -1218,13 +1311,15 @@ document.querySelector('.from').addEventListener('click', ev => {
     else if (e.key === 'Escape'){ e.stopPropagation(); hide(); }
   });
   list.addEventListener('mousedown', e => { const li = e.target.closest('li[data-i]'); if (li){ e.preventDefault(); choose(+li.dataset.i); } });
-  inp.addEventListener('blur', () => setTimeout(hide, 120));
-})();
+  inp.addEventListener('blur', () => setTimeout(hide, 150));
+}
+placeAC($('#bTo'), $('#bSug'), d => { B.dest = d; plan(); });
+placeAC($('#bFrom'), $('#bFromSug'), d => { B.fromPt = {p: d.p, name: d.name}; if (B.dest) plan(); else toast('Salís desde ' + d.name); });
 
 window.__bondi = {openStop, showLine};   // para pruebas desde la consola
 function bondiMode(on){
   ['bstops', 'bline', 'bplan-bus-b', 'bplan-bus', 'bplan-walk'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); });
-  if (!on){ clearInterval(B.stopTimer); clearInterval(B.liveTimer); B.live.forEach(m => m.remove()); B.live = []; B.liveLine = null; return; }
+  if (!on){ clearInterval(B.stopTimer); clearLive(); return; }
   bondiChips();
   if (B.from === 'me') locate(false);
   if (map.getZoom() < 14.3 && !B.dest) map.easeTo({zoom: 14.8});
