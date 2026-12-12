@@ -1481,7 +1481,18 @@ async function presenceTick(){
     $('#online').title = n ? 'Con vos: ' + (j.people || []).map(p => p.name).join(', ') : 'Solo vos por ahora';
   }catch(e){}
 }
-setInterval(presenceTick, 20e3);
+setInterval(presenceTick, 15e3);
+// Cambios casi al instante: cada 4 s pregunta si hubo novedades (consulta liviana) y recarga solo si cambió algo
+let revLast = null, revBusy = false;
+async function revTick(){
+  const c = cfg(); if (!c || document.hidden || revBusy) return;
+  revBusy = true;
+  try{
+    const j = await (await fetch(`${c.url}?${new URLSearchParams({token: c.token, action: 'rev'})}`)).json();
+    if (j.rev != null){ if (revLast !== null && j.rev !== revLast) await load(); revLast = j.rev; }
+  }catch(e){} finally { revBusy = false; }
+}
+setInterval(revTick, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden){ presenceTick(); load(); } });
 $('#online').onclick = () => {
   const ms = Object.values(peers); if (!ms.length){ toast($('#online').title === 'Solo vos por ahora' ? 'Por ahora sos el único con la app abierta' : $('#online').title + ' (sin ubicación compartida)', 3500); return; }
