@@ -1477,14 +1477,14 @@ async function presenceTick(){
     });
     Object.keys(peers).forEach(id => { if (!now.has(id)){ peers[id].remove(); delete peers[id]; } });
     const n = (j.people || []).length;
-    $('#online').hidden = !n; $('#online').innerHTML = `● <span class="lf">${n + 1} en línea</span><span class="ls">${n + 1}</span>`;
-    $('#online').title = (j.people || []).map(p => p.name).join(', ');
+    $('#online').hidden = false; $('#online').innerHTML = `● <span class="lf">${n + 1} en línea</span><span class="ls">${n + 1}</span>`;
+    $('#online').title = n ? 'Con vos: ' + (j.people || []).map(p => p.name).join(', ') : 'Solo vos por ahora';
   }catch(e){}
 }
 setInterval(presenceTick, 20e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden){ presenceTick(); load(); } });
 $('#online').onclick = () => {
-  const ms = Object.values(peers); if (!ms.length){ toast($('#online').title + ' (sin ubicación compartida)'); return; }
+  const ms = Object.values(peers); if (!ms.length){ toast($('#online').title === 'Solo vos por ahora' ? 'Por ahora sos el único con la app abierta' : $('#online').title + ' (sin ubicación compartida)', 3500); return; }
   showTab('map'); map.fitBounds(bbox([...(me ? [me] : []), ...ms.map(m => m.getLngLat().toArray())]), {padding: 90, maxZoom: 15});
 };
 
