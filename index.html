@@ -1003,7 +1003,8 @@ const LAT0 = -34.85, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KY = 110540;
 const mxy = (lng, lat) => [lng * KX, lat * KY];
 const meters = (a, b) => Math.hypot((a[0] - b[0]) * KX, (a[1] - b[1]) * KY);
 const fmtM = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
-const BUS_SPEED = 300;   // metros por minuto (~18 km/h) para estimar llegadas por GPS
+const BUS_SPEED = 300, METRO_SPEED = 480;   // metros por minuto: ~18 km/h en la ciudad, ~29 km/h en las metropolitanas (rutas)
+const speedOf = sh => sh.osm ? METRO_SPEED : 280;
 const DIR_COLORS = ['#e0245e', '#7b4bd6', '#1f8a8a', '#d9741c'];
 
 async function bapi(op, params = {}){
@@ -1102,7 +1103,7 @@ async function gpsEta(line, stopPt){
     for (const sh of vs){
       const st = project(stopPt, sh); if (st.d > 60) continue;
       const bp = project([b.lng, b.lat], sh); if (bp.d > 120 || bp.t > st.t) continue;
-      const m = (st.t - bp.t) / BUS_SPEED; if (!best || m < best.m) best = {m, dist: st.t - bp.t, dest: b.dest || sh.h};
+      const m = (st.t - bp.t) / (sh.osm ? METRO_SPEED : BUS_SPEED); if (!best || m < best.m) best = {m, dist: st.t - bp.t, dest: b.dest || sh.h};
     }
     if (best) out.push(best);
   }
@@ -1119,7 +1120,7 @@ async function plan(){
   for (const sh of B.shapes){
     const a = project(o.p, sh); if (a.d > 900) continue;
     const b = project(d, sh); if (b.d > 900 || b.t - a.t < 300) continue;
-    cands.push({sh, a, b, score: (a.d + b.d) / 75 + (b.t - a.t) / 280});
+    cands.push({sh, a, b, score: (a.d + b.d) / 75 + (b.t - a.t) / speedOf(sh)});
   }
   cands.sort((x, y) => x.score - y.score);
   const seen = new Set(); B.plans = [];
@@ -1131,7 +1132,7 @@ async function plan(){
     const down = nearStop(d, c.sh, Math.max(up.t + 200, c.b.t - 600), c.b.t + 500) || (c.sh.osm && c.b.t > up.t + 200 ? virt(c.b, 'el punto más cercano de la ruta') : null); if (!down) continue;
     const walk1 = up.dp, ride = down.t - up.t, walk2 = meters([down.s[1], down.s[2]], d);
     seen.add(c.sh.line);
-    B.plans.push({line: c.sh.line, h: c.sh.h, sh: c.sh, up, down, walk1, ride, walk2, mins: Math.round(walk1 / 75 + ride / 280 + walk2 / 75)});
+    B.plans.push({line: c.sh.line, h: c.sh.h, sh: c.sh, up, down, walk1, ride, walk2, mins: Math.round(walk1 / 75 + ride / speedOf(c.sh) + walk2 / 75)});
     if (B.plans.length >= 5) break;
   }
   B.plans.sort((x, y) => x.mins - y.mins);
