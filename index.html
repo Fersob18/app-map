@@ -151,6 +151,10 @@ button{font:inherit;cursor:pointer;color:inherit}
 .lvlup{position:absolute;inset:0;display:grid;place-items:center;z-index:6;pointer-events:none;animation:lv 2.6s ease-out forwards}
 .lvlup div{font-size:clamp(46px,9vw,110px);font-weight:700;color:#fff;text-shadow:0 0 30px var(--hot),0 0 60px var(--hot)}
 @keyframes lv{0%{opacity:0;transform:scale(.8)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+.cbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.cbtns .done{margin-top:0}
+.del2{background:none;border:1px solid rgba(255,255,255,.3);color:var(--mut);padding:6px 12px;font-size:15px;font-weight:700;min-height:38px}
+.del2:hover,.del2:focus-visible{color:#ffb4a8;border-color:#ffb4a8}
 .card .done{margin-top:10px;background:var(--hot);color:#2a1c3a;border:0;padding:7px 12px;font:700 16px "Barlow Condensed",sans-serif;text-transform:uppercase;min-height:38px}
 .card .ok{margin-top:8px;color:#9df2c0;font-size:14px}
 
@@ -412,6 +416,13 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
     <div class="row cond"><button type="button" class="btn ghost" id="newX">Cancelar</button><button class="btn" id="newOk">Crear misión</button></div>
   </form>
 </div>
+<div class="dlg" id="dAsk" role="alertdialog" aria-modal="true" aria-labelledby="hAsk">
+  <div class="box">
+    <h2 class="cond" id="hAsk"></h2>
+    <p id="pAsk"></p>
+    <div class="row cond"><button type="button" class="btn ghost" id="askNo">Cancelar</button><button type="button" class="btn" id="askYes" style="background:#ff6b5e;color:#fff">Eliminar</button></div>
+  </div>
+</div>
 <div class="dlg" id="dPlace" role="dialog" aria-modal="true" aria-labelledby="hPlace">
   <form class="box" id="fPlace">
     <h2 class="cond" id="hPlace">Nuevo lugar</h2>
@@ -602,9 +613,10 @@ function renderCard(){
     ${checks.length ? `<ul>${checks.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
     ${fans.length ? `<div class="fans">♥ ${esc(fans.join(', '))}</div>` : ''}
     <div class="meta">${it.start ? esc(when(it)) + ' · ' : ''}${esc(it.place ? 'Tu lugar' : (it.address || it.location || 'Sin lugar'))}${it.link ? ` · <a href="${esc(it.link)}" target="_blank" rel="noopener" style="color:inherit">ver en Calendar</a>` : ''}</div>
-    ${it.place ? '' : done.has(it.id) ? '<div class="ok cond">✓ Misión completada</div>' : '<button class="done" id="cDone">✓ Completar misión</button>'}`;
+    <div class="cbtns">${it.place ? '' : done.has(it.id) ? '<div class="ok cond">✓ Misión completada</div>' : '<button class="done" id="cDone">✓ Completar misión</button>'}<button class="del2 cond" id="cDel">${it.place ? 'Borrar lugar' : 'Eliminar'}</button></div>`;
   $('#cPrev').onclick = () => step(-1); $('#cNext').onclick = () => step(1);
   if ($('#cDone')) $('#cDone').onclick = () => complete(it.id);
+  $('#cDel').onclick = () => it.place ? removePlace(it.id) : removeMission(it.id);
   el.querySelector('h2').onclick = () => { if (innerWidth <= 700) el.classList.toggle('mini'); };
 }
 const HUES = [330, 280, 200, 20, 160, 250, 0, 45];
@@ -624,6 +636,38 @@ function notifyText(text, iconHtml){
   feed.prepend(n); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 450); }, 5000);
 }
 function cheer(it){ fansOf(it || {}).forEach((f, i) => setTimeout(() => notify(f), i * 350)); }
+function ask(title, text, yes){
+  return new Promise(res => {
+    $('#hAsk').textContent = title; $('#pAsk').textContent = text; $('#askYes').textContent = yes || 'Eliminar';
+    const d = $('#dAsk'), done = v => { d.classList.remove('on'); $('#askYes').onclick = $('#askNo').onclick = null; res(v); };
+    $('#askYes').onclick = () => done(true); $('#askNo').onclick = () => done(false);
+    d.classList.add('on'); setTimeout(() => $('#askNo').focus(), 30);
+  });
+}
+async function removeMission(id){
+  const it = findIt(id); if (!it) return;
+  if (!await ask('Eliminar misión', `Se va a borrar “${it.title}” del calendario para los dos. ¿Seguro?`)) return;
+  const c = cfg();
+  if (c && !String(id).startsWith('n')){
+    try{
+      const j = await (await fetch(`${c.url}?${new URLSearchParams({token: c.token, action: 'delete', id})}`)).json();
+      if (j.error) throw new Error(j.error);
+    }catch(e){ toast('No pude eliminarla: ' + e.message, 4500); return; }
+  }
+  events = events.filter(e => e.id !== id);
+  store.set('mm.localEvents', store.get('mm.localEvents', []).filter(e => e.id !== id));
+  if (dest === id) clearDest();
+  if (sel === id) sel = null;
+  render(); toast('Misión eliminada');
+}
+async function removePlace(id){
+  const p = places.find(x => x.id === id); if (!p) return;
+  if (!await ask('Borrar lugar', `Se va a borrar “${p.name}” de tus lugares, para los dos.`, 'Borrar')) return;
+  places = places.filter(x => x.id !== id); savePlaces();
+  if (dest === id) clearDest();
+  if (sel === id) sel = null;
+  render(); toast('Lugar borrado');
+}
 function step(d){
   const all = onMap(); if (!all.length) return;
   const i = all.findIndex(x => x.id === sel);
@@ -649,7 +693,7 @@ function renderList(){
 }
 $('#list').addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
-  if (b.dataset.del){ places = places.filter(p => p.id !== b.dataset.del); savePlaces(); if (sel === b.dataset.del) sel = null; render(); return; }
+  if (b.dataset.del){ removePlace(b.dataset.del); return; }
   const it = findIt(b.dataset.id); if (!it) return;
   if (it.lat == null) toast(it.location ? `No encontré “${it.location}” en el mapa` : 'Este evento no tiene lugar');
   select(it.id, true);
