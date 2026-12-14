@@ -314,17 +314,10 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 
   .obj{left:12px;right:150px;transform:none;max-width:none;text-align:left;font-size:17px}
 }
-/* iOS app instalada: a veces el viewport queda más corto que la pantalla; --vg es ese hueco */
-:root{--vg:0px}
-#map{bottom:calc(-1 * var(--vg))}
-.couple,.dlg{bottom:calc(-1 * var(--vg))}
+/* barra inferior un poco más baja en el celular */
 @media (max-width:700px){
-  .acts{bottom:calc(-1 * var(--vg));padding-bottom:max(6px,calc(env(safe-area-inset-bottom) - 12px))}
+  .acts{padding-bottom:max(6px,calc(env(safe-area-inset-bottom) - 12px))}
   .acts button{min-height:50px}
-  .obj{bottom:calc(74px + max(0px,env(safe-area-inset-bottom) - 18px) - var(--vg))}
-  .toast{bottom:calc(80px + max(0px,env(safe-area-inset-bottom) - 18px) - var(--vg))}
-  .maplibregl-ctrl-bottom-right{bottom:calc(64px + max(0px,env(safe-area-inset-bottom) - 18px) - var(--vg))}
-  .box{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 }
 </style>
 </head>
@@ -460,17 +453,33 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 (function(){
-  // Corrige el hueco abajo en la app instalada de iPhone (viewport más corto que la pantalla)
-  function fix(){
-    var sa=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-    var portrait=innerHeight>innerWidth;
-    var full=portrait?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
-    var g=sa?full-innerHeight:0;
-    if(g<0||g>80)g=0;
-    document.documentElement.style.setProperty('--vg',g+'px');
+  // iPhone, app instalada: después de usar el teclado (o al volver a la app) iOS deja el
+  // viewport más corto y aparece una franja vacía abajo. Forzamos que lo vuelva a medir.
+  var sa=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  if(!sa)return;
+  var probe=document.createElement('div');
+  probe.style.cssText='position:fixed;left:0;top:0;width:1px;height:100%;visibility:hidden;pointer-events:none';
+  function full(){var p=innerHeight>innerWidth;return p?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height)}
+  var best=innerHeight;
+  function stuck(){best=Math.max(best,innerHeight);return Math.max(best,full())-innerHeight>4}
+  function heal(){
+    if(!document.body)return;
+    if(!probe.parentNode)document.body.appendChild(probe);
+    if(!stuck())return;
+    var els=[document.documentElement,document.body,probe];
+    els.forEach(function(e){e.style.display='none'});
+    void document.body.offsetHeight;
+    els.forEach(function(e){e.style.display=''});
+    void document.body.offsetHeight;
+    setTimeout(function(){dispatchEvent(new Event('resize'))},60);
   }
-  fix();addEventListener('resize',fix);addEventListener('orientationchange',function(){setTimeout(fix,300)});
-  if(window.visualViewport)visualViewport.addEventListener('resize',fix);
+  function soon(){setTimeout(heal,150);setTimeout(heal,600)}
+  addEventListener('load',soon);
+  document.addEventListener('focusout',function(e){if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))soon()});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)soon()});
+  addEventListener('pageshow',soon);
+  addEventListener('orientationchange',soon);
+  if(window.visualViewport)visualViewport.addEventListener('resize',function(){if(!document.activeElement||!/INPUT|TEXTAREA/.test(document.activeElement.tagName))soon()});
 })();
 </script>
 <script>
