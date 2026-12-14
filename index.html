@@ -242,11 +242,12 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 
 /* lugares (casa, laburo…): pin verde agua con casita y distancia */
 .home{display:flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
-.hpin{position:relative;width:38px;height:38px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);background:#34d9b0;border:2.5px solid #1b2a33;display:grid;place-items:center}
-.hpin svg{width:20px;height:20px;fill:#14202a;transform:rotate(45deg)}
-.home::before{content:"";position:absolute;top:-6px;width:50px;height:50px;border-radius:50%;border:2px dashed rgba(255,255,255,.85);opacity:0;transition:opacity .2s}
+.hpin{position:relative;width:42px;height:42px;border-radius:11px;background:#34d9b0;border:2.5px solid #1b2a33;display:grid;place-items:center}
+.hpin::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;background:#34d9b0;border-right:2.5px solid #1b2a33;border-bottom:2.5px solid #1b2a33;transform:translateX(-50%) rotate(45deg);border-bottom-right-radius:3px}
+.hpin svg{position:relative;z-index:1;width:28px;height:28px;fill:#14202a}
+.home::before{content:"";position:absolute;top:-7px;width:56px;height:56px;border-radius:50%;border:2px dashed rgba(255,255,255,.85);opacity:0;transition:opacity .2s}
 .home.sel::before,.home.dest::before{opacity:1;animation:spin 7s linear infinite}
-.hdist{margin-top:8px;font:700 15px "Barlow Condensed",sans-serif;color:#fff;-webkit-text-stroke:.6px #14202a;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap;min-height:15px}
+.hdist{margin-top:12px;font:700 15px "Barlow Condensed",sans-serif;color:#fff;-webkit-text-stroke:.6px #14202a;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap;min-height:15px}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* diálogos */
@@ -920,7 +921,7 @@ function renderMarkers(){
     el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', it.title);
     el.addEventListener('click', e => { e.stopPropagation(); select(it.id, false); });
     el.addEventListener('keydown', k => { if (k.key === 'Enter') select(it.id, false); });
-    markers.push(new maplibregl.Marker({element: el, anchor: cls === 'p' ? 'top' : 'center', offset: cls === 'p' ? [0, -40] : [0, 0]}).setLngLat([it.lng, it.lat]).addTo(map));
+    markers.push(new maplibregl.Marker({element: el, anchor: cls === 'p' ? 'top' : 'center', offset: cls === 'p' ? [0, -50] : [0, 0]}).setLngLat([it.lng, it.lat]).addTo(map));
   };
   g.places.forEach(p => add(p, 'p')); g.side.forEach(e => add(e, 's')); g.main.forEach(e => add(e, 'm'));
 }
