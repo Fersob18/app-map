@@ -240,6 +240,15 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .hint2{color:var(--mut);font-size:13px;margin:8px 0 0}
 .hint2 .topic{color:var(--txt);user-select:all}
 
+/* lugares (casa, laburo…): pin verde agua con casita y distancia */
+.home{display:flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+.hpin{position:relative;width:38px;height:38px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);background:#34d9b0;border:2.5px solid #1b2a33;display:grid;place-items:center}
+.hpin svg{width:20px;height:20px;fill:#14202a;transform:rotate(45deg)}
+.home::before{content:"";position:absolute;top:-6px;width:50px;height:50px;border-radius:50%;border:2px dashed rgba(255,255,255,.85);opacity:0;transition:opacity .2s}
+.home.sel::before,.home.dest::before{opacity:1;animation:spin 7s linear infinite}
+.hdist{margin-top:8px;font:700 15px "Barlow Condensed",sans-serif;color:#fff;-webkit-text-stroke:.6px #14202a;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap;min-height:15px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
 /* diálogos */
 .dlg{position:fixed;inset:0;background:rgba(15,16,40,.6);display:none;place-items:center;z-index:10;padding:16px}
 .dlg.on{display:grid}
@@ -426,9 +435,11 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 <div class="dlg" id="dPlace" role="dialog" aria-modal="true" aria-labelledby="hPlace">
   <form class="box" id="fPlace">
     <h2 class="cond" id="hPlace">Nuevo lugar</h2>
-    <p>Se guarda en este navegador.</p>
+    <p>Lo ven los dos en el mapa.</p>
     <label for="iPlace">Nombre</label>
     <input id="iPlace" type="text" placeholder="Casa, Laburo, Facultad…" maxlength="40" autocomplete="off">
+    <label for="iPlaceDesc">Descripción</label>
+    <textarea id="iPlaceDesc" maxlength="200" placeholder="La casita del fondo, en lo de mis viejos."></textarea>
     <div class="row cond"><button type="button" class="btn ghost" id="placeX">Cancelar</button><button class="btn">Guardar</button></div>
   </form>
 </div>
@@ -612,11 +623,12 @@ function renderCard(){
     ${text ? `<p>${esc(text)}</p>` : ''}
     ${checks.length ? `<ul>${checks.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
     ${fans.length ? `<div class="fans">♥ ${esc(fans.join(', '))}</div>` : ''}
-    <div class="meta">${it.start ? esc(when(it)) + ' · ' : ''}${esc(it.place ? 'Tu lugar' : (it.address || it.location || 'Sin lugar'))}${it.link ? ` · <a href="${esc(it.link)}" target="_blank" rel="noopener" style="color:inherit">ver en Calendar</a>` : ''}</div>
-    <div class="cbtns">${it.place ? '' : done.has(it.id) ? '<div class="ok cond">✓ Misión completada</div>' : '<button class="done" id="cDone">✓ Completar misión</button>'}<button class="del2 cond" id="cDel">${it.place ? 'Borrar lugar' : 'Eliminar'}</button></div>`;
+    <div class="meta">${it.start ? esc(when(it)) + ' · ' : ''}${esc(it.place ? 'Tu lugar' + (me ? ' · a ' + fmtDist(meters(me, [it.lng, it.lat])) : '') : (it.address || it.location || 'Sin lugar'))}${it.link ? ` · <a href="${esc(it.link)}" target="_blank" rel="noopener" style="color:inherit">ver en Calendar</a>` : ''}</div>
+    <div class="cbtns">${it.place ? '' : done.has(it.id) ? '<div class="ok cond">✓ Misión completada</div>' : '<button class="done" id="cDone">✓ Completar misión</button>'}${it.place ? '<button class="del2 cond" id="cEdit">Editar</button>' : ''}<button class="del2 cond" id="cDel">${it.place ? 'Borrar lugar' : 'Eliminar'}</button></div>`;
   $('#cPrev').onclick = () => step(-1); $('#cNext').onclick = () => step(1);
   if ($('#cDone')) $('#cDone').onclick = () => complete(it.id);
   $('#cDel').onclick = () => it.place ? removePlace(it.id) : removeMission(it.id);
+  if ($('#cEdit')) $('#cEdit').onclick = () => editPlace(it.id);
   el.querySelector('h2').onclick = () => { if (innerWidth <= 700) el.classList.toggle('mini'); };
 }
 const HUES = [330, 280, 200, 20, 160, 250, 0, 45];
@@ -895,16 +907,20 @@ function setup(){
   paint();
 }
 
+const fmtDist = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(2)} km`;
+function updateDists(){ if (!me) return; document.querySelectorAll('.hdist[data-ll]').forEach(d => { d.textContent = fmtDist(meters(me, d.dataset.ll.split(',').map(Number))); }); }
 function renderMarkers(){
   markers.forEach(m => m.remove()); markers = [];
   const g = groups();
   const add = (it, cls) => {
     const el = document.createElement('div');
-    el.innerHTML = `<div class="mk ${cls}${sel === it.id ? ' sel' : ''}${dest === it.id ? ' dest' : ''}" title="${esc(it.title)}">${ico(kindOf(it))}</div>`;
+    el.innerHTML = cls === 'p'
+      ? `<div class="home${sel === it.id ? ' sel' : ''}${dest === it.id ? ' dest' : ''}" title="${esc(it.title)}"><div class="hpin">${ico('lugar')}</div><div class="hdist" data-ll="${it.lng},${it.lat}">${me ? esc(fmtDist(meters(me, [it.lng, it.lat]))) : ''}</div></div>`
+      : `<div class="mk ${cls}${sel === it.id ? ' sel' : ''}${dest === it.id ? ' dest' : ''}" title="${esc(it.title)}">${ico(kindOf(it))}</div>`;
     el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', it.title);
     el.addEventListener('click', e => { e.stopPropagation(); select(it.id, false); });
     el.addEventListener('keydown', k => { if (k.key === 'Enter') select(it.id, false); });
-    markers.push(new maplibregl.Marker({element: el}).setLngLat([it.lng, it.lat]).addTo(map));
+    markers.push(new maplibregl.Marker({element: el, anchor: cls === 'p' ? 'top' : 'center', offset: cls === 'p' ? [0, -40] : [0, 0]}).setLngLat([it.lng, it.lat]).addTo(map));
   };
   g.places.forEach(p => add(p, 'p')); g.side.forEach(e => add(e, 's')); g.main.forEach(e => add(e, 'm'));
 }
@@ -938,6 +954,7 @@ function locate(fly){
       meMarker = new maplibregl.Marker({element: el}).setLngLat(me).addTo(map);
     } else meMarker.setLngLat(me);
     if (p.coords.heading != null && !isNaN(p.coords.heading)) meMarker.getElement().firstChild.style.transform = `rotate(${p.coords.heading}deg)`;
+    updateDists();
     if (fly){ map.flyTo({center: me, zoom: 15}); fly = false; }
   }, () => { watching = false; if (fly) toast('No tengo permiso de ubicación'); }, {enableHighAccuracy: true, timeout: 10000});
 }
@@ -973,12 +990,23 @@ $('#a3d').onclick = function(){
 $('#aDest').onclick = setDest;
 
 let picked = null;
-$('#aPlace').onclick = () => { picked = map.getCenter(); $('#iPlace').value = ''; $('#dPlace').classList.add('on'); setTimeout(() => $('#iPlace').focus(), 50); };
+let editingPlace = null;
+$('#aPlace').onclick = () => { editingPlace = null; picked = map.getCenter(); $('#hPlace').textContent = 'Nuevo lugar'; $('#iPlace').value = ''; $('#iPlaceDesc').value = ''; $('#dPlace').classList.add('on'); setTimeout(() => $('#iPlace').focus(), 50); };
+function editPlace(id){
+  const p = places.find(x => x.id === id); if (!p) return;
+  editingPlace = id; $('#hPlace').textContent = 'Editar lugar'; $('#iPlace').value = p.name; $('#iPlaceDesc').value = p.desc || '';
+  $('#dPlace').classList.add('on'); setTimeout(() => $('#iPlace').focus(), 50);
+}
 map.on('contextmenu', e => { map.easeTo({center: e.lngLat}); $('#aPlace').onclick(); picked = e.lngLat; });
 $('#placeX').onclick = () => $('#dPlace').classList.remove('on');
 $('#fPlace').onsubmit = ev => {
-  ev.preventDefault(); const name = $('#iPlace').value.trim(); if (!name || !picked) return;
-  const p = {id: 'p' + Date.now(), name, lat: picked.lat, lng: picked.lng};
+  ev.preventDefault(); const name = $('#iPlace').value.trim(), desc = $('#iPlaceDesc').value.trim(); if (!name) return;
+  if (editingPlace){
+    const p = places.find(x => x.id === editingPlace); if (p){ p.name = name; p.desc = desc; }
+    savePlaces(); $('#dPlace').classList.remove('on'); render(); toast('Lugar actualizado'); return;
+  }
+  if (!picked) return;
+  const p = {id: 'p' + Date.now(), name, desc, lat: picked.lat, lng: picked.lng};
   places.push(p); savePlaces(); $('#dPlace').classList.remove('on'); select(p.id, false); render();
 };
 
